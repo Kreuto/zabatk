@@ -1,0 +1,1387 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Žabí skok - Arkádová hra</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Rubik:wght@500;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #111827;
+            --panel-bg: #1f2937;
+            --accent-green: #22c55e;
+            --accent-gold: #facc15;
+            --text-light: #f9fafb;
+            --text-muted: #9ca3af;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-light);
+            font-family: 'Rubik', sans-serif;
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 16px;
+        }
+
+        /* Horní informační lišta */
+        .hud-bar {
+            width: 100%;
+            max-width: 960px;
+            background: linear-gradient(180deg, #273244 0%, #1a2230 100%);
+            border: 2px solid #374151;
+            border-radius: 14px;
+            padding: 10px 18px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+            flex-shrink: 0;
+            gap: 12px;
+        }
+
+        .hud-stats {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .stat-box {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .stat-label {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-muted);
+            font-weight: 700;
+        }
+
+        .stat-value {
+            font-family: 'Press Start 2P', monospace;
+            font-size: 1rem;
+            color: var(--text-light);
+            margin-top: 4px;
+            text-shadow: 0 2px 0 rgba(0, 0, 0, 0.6);
+        }
+
+        .stat-value.highlight {
+            color: var(--accent-gold);
+        }
+
+        .stat-value.green {
+            color: var(--accent-green);
+        }
+
+        .lives-container {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 4px;
+            min-height: 20px;
+        }
+
+        .life-heart {
+            width: 20px;
+            height: 20px;
+            transition: transform 0.2s ease, opacity 0.2s ease;
+        }
+
+        .life-heart.active {
+            filter: drop-shadow(0 2px 4px rgba(239, 68, 68, 0.45));
+        }
+
+        .life-heart.lost {
+            opacity: 0.28;
+            transform: scale(0.88);
+        }
+
+        .hud-controls {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .btn-icon {
+            background: #374151;
+            border: 2px solid #4b5563;
+            color: var(--text-light);
+            border-radius: 10px;
+            padding: 8px 12px;
+            font-family: 'Rubik', sans-serif;
+            font-weight: 700;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            box-shadow: 0 3px 0 #111827;
+        }
+
+        .btn-icon:hover {
+            background: #4b5563;
+            transform: translateY(-1px);
+        }
+
+        .btn-icon:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 #111827;
+        }
+
+        /* Kontejner pro herní plátno */
+        .game-wrapper {
+            position: relative;
+            width: 100%;
+            max-width: 960px;
+            flex: 1;
+            margin: 10px 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 0;
+        }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+            border-radius: 16px;
+            border: 3px solid #374151;
+            box-shadow: 0 12px 35px rgba(0, 0, 0, 0.65);
+            background-color: #1f2937;
+            display: block;
+            cursor: pointer;
+            outline: none;
+        }
+
+        canvas:focus {
+            border-color: #4ade80;
+        }
+
+        /* Spodní ovládací pruh (vhodné i pro mobilní dotyk) */
+        .bottom-bar {
+            width: 100%;
+            max-width: 960px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 16px;
+            flex-shrink: 0;
+        }
+
+        .action-btn {
+            background: linear-gradient(180deg, #22c55e 0%, #16a34a 100%);
+            border: 2px solid #4ade80;
+            color: #052e16;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 0.85rem;
+            padding: 12px 28px;
+            border-radius: 12px;
+            cursor: pointer;
+            box-shadow: 0 5px 0 #14532d, 0 8px 16px rgba(0, 0, 0, 0.4);
+            transition: transform 0.08s ease, box-shadow 0.08s ease;
+            text-transform: uppercase;
+        }
+
+        .action-btn:hover {
+            filter: brightness(1.06);
+        }
+
+        .action-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 #14532d, 0 3px 6px rgba(0, 0, 0, 0.4);
+        }
+
+        @media (max-width: 640px) {
+            body {
+                padding: 6px 8px;
+            }
+            .hud-bar {
+                padding: 8px 12px;
+            }
+            .hud-stats {
+                gap: 12px;
+            }
+            .stat-value {
+                font-size: 0.8rem;
+            }
+            .stat-label {
+                font-size: 0.6rem;
+            }
+            .action-btn {
+                width: 100%;
+                padding: 14px 16px;
+                font-size: 0.78rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Horní lišta se statistikami -->
+    <header class="hud-bar">
+        <div class="hud-stats">
+            <div class="stat-box">
+                <span class="stat-label">Level</span>
+                <span class="stat-value green" id="ui-level">1</span>
+            </div>
+            <div class="stat-box">
+                <span class="stat-label">Životy</span>
+                <div class="lives-container" id="ui-lives" aria-label="Zbývající životy"></div>
+            </div>
+            <div class="stat-box">
+                <span class="stat-label">Pruhy</span>
+                <span class="stat-value" id="ui-lanes">3</span>
+            </div>
+            <div class="stat-box">
+                <span class="stat-label">Skóre</span>
+                <span class="stat-value highlight" id="ui-score">0</span>
+            </div>
+            <div class="stat-box">
+                <span class="stat-label">Nejvyšší</span>
+                <span class="stat-value" id="ui-highscore">0</span>
+            </div>
+        </div>
+        <div class="hud-controls">
+            <button id="btn-mute" class="btn-icon" tabindex="-1" title="Zapnout / Vypnout zvuk">
+                <span id="mute-icon">🔊</span>
+                <span id="mute-text">Zvuk</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Hlavní herní plocha -->
+    <main class="game-wrapper" id="game-wrapper">
+        <canvas id="gameCanvas" tabindex="0"></canvas>
+    </main>
+
+    <!-- Spodní tlačítko pro skok / restart (pro myš i dotykové displeje) -->
+    <footer class="bottom-bar">
+        <button id="btn-action" class="action-btn" tabindex="-1">MEZERNÍK — SKOK DOLŮ</button>
+    </footer>
+
+    <script>
+        // ==========================================
+        // 1. REFERENCE NA DOM ELEMENTY A PLÁTNO
+        // ==========================================
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const wrapper = document.getElementById('game-wrapper');
+
+        const uiLevel = document.getElementById('ui-level');
+        const uiLives = document.getElementById('ui-lives');
+        const uiLanes = document.getElementById('ui-lanes');
+        const uiScore = document.getElementById('ui-score');
+        const uiHighscore = document.getElementById('ui-highscore');
+        const btnMute = document.getElementById('btn-mute');
+        const muteIcon = document.getElementById('mute-icon');
+        const muteText = document.getElementById('mute-text');
+        const btnAction = document.getElementById('btn-action');
+
+        // ==========================================
+        // 2. RETRO ZVUKOVÝ SYNTETIZÁTOR (WEB AUDIO API)
+        // ==========================================
+        const sound = {
+            ctx: null,
+            muted: false,
+
+            init() {
+                if (this.ctx) {
+                    if (this.ctx.state === 'suspended') {
+                        this.ctx.resume().catch(() => {});
+                    }
+                    return;
+                }
+                try {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) {
+                        this.ctx = new AudioCtx();
+                    }
+                } catch (e) {
+                    // Prohlížeč nepodporuje Web Audio API
+                }
+            },
+
+            toggleMute() {
+                this.muted = !this.muted;
+                return this.muted;
+            },
+
+            playJump() {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(220, now);
+                    osc.frequency.exponentialRampToValueAtTime(540, now + 0.11);
+
+                    gain.gain.setValueAtTime(0.18, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.12);
+                } catch (e) {}
+            },
+
+            playLevelUp() {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const notes = [523.25, 659.25, 783.99, 1046.50];
+                    notes.forEach((freq, idx) => {
+                        const now = this.ctx.currentTime + idx * 0.08;
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'square';
+                        osc.frequency.setValueAtTime(freq, now);
+
+                        gain.gain.setValueAtTime(0.11, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now);
+                        osc.stop(now + 0.18);
+                    });
+                } catch (e) {}
+            },
+
+            playCrash() {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(160, now);
+                    osc.frequency.exponentialRampToValueAtTime(38, now + 0.35);
+
+                    gain.gain.setValueAtTime(0.25, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.36);
+                } catch (e) {}
+            },
+
+            playLoseLife() {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(240, now);
+                    osc.frequency.exponentialRampToValueAtTime(95, now + 0.22);
+
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.24);
+                } catch (e) {}
+            }
+        };
+
+        // ==========================================
+        // 3. STAV HRY A KONFIGURACE
+        // ==========================================
+        const MAX_LIVES = 3;
+        let canvasW = 800;
+        let canvasH = 540;
+        let gameState = 'START'; // 'START' | 'PLAYING' | 'HIT' | 'LEVEL_UP' | 'GAME_OVER'
+        let level = 1;
+        let lives = MAX_LIVES;
+        let lanesCount = 3;
+        let score = 0;
+        let highScore = 0;
+
+        try {
+            highScore = parseInt(localStorage.getItem('zabi_skok_highscore') || '0', 10) || 0;
+        } catch (e) {
+            highScore = 0;
+        }
+
+        // Časovače pro animace, otřes obrazovky a ochranu proti nechtěnému přeskočení Game Over
+        let levelUpTimer = 0;
+        let hitTimer = 0;
+        let screenShake = 0;
+        let gameOverTimestamp = 0;
+        let spaceLocked = false;
+        let lastTime = 0;
+
+        // Paleta vozidel
+        const VEHICLE_STYLES = [
+            { type: 'sports', body: '#ef4444', dark: '#991b1b', stripe: '#fef08a', widthFactor: 1.55 },
+            { type: 'sedan',  body: '#3b82f6', dark: '#1d4ed8', stripe: '#dbeafe', widthFactor: 1.65 },
+            { type: 'van',    body: '#f59e0b', dark: '#b45309', stripe: '#fef3c7', widthFactor: 1.95 },
+            { type: 'truck',  body: '#8b5cf6', dark: '#5b21b6', stripe: '#ede9fe', widthFactor: 2.45 },
+            { type: 'sedan',  body: '#10b981', dark: '#047857', stripe: '#d1fae5', widthFactor: 1.65 },
+            { type: 'sports', body: '#ec4899', dark: '#9d174d', stripe: '#fbcfe8', widthFactor: 1.55 }
+        ];
+
+        // Objekty hry
+        const frog = {
+            row: 0,
+            x: 400,
+            y: 40,
+            startY: 40,
+            targetY: 40,
+            hopProgress: 1,
+            hopping: false,
+            squash: 0,
+            dead: false
+        };
+
+        let lanes = [];
+        let cars = [];
+        let particles = [];
+        let decorItems = [];
+
+        // ==========================================
+        // 4. INICIALIZACE LEVELU A PROSTŘEDÍ
+        // ==========================================
+        function getTotalRows() {
+            // 1 horní trávník + N jízdních pruhů + 1 spodní cílový trávník
+            return lanesCount + 2;
+        }
+
+        function getRowCenterY(rowIndex) {
+            const totalRows = getTotalRows();
+            const rowH = canvasH / totalRows;
+            return rowH * (rowIndex + 0.5);
+        }
+
+        function generateDecor() {
+            decorItems = [];
+            for (let i = 0; i < 36; i++) {
+                decorItems.push({
+                    bank: i % 2 === 0 ? 'top' : 'bottom',
+                    rx: (i * 0.0277 + 0.015) % 1,
+                    ry: 0.18 + ((i * 37) % 64) / 100,
+                    kind: i % 4 === 0 ? 'flower' : (i % 3 === 0 ? 'stone' : 'tuft'),
+                    color: i % 2 === 0 ? '#facc15' : '#f472b6'
+                });
+            }
+        }
+
+        function resetFrogToTop() {
+            frog.row = 0;
+            frog.x = canvasW * 0.5;
+            frog.y = getRowCenterY(0);
+            frog.startY = frog.y;
+            frog.targetY = frog.y;
+            frog.hopProgress = 1;
+            frog.hopping = false;
+            frog.squash = 0;
+            frog.dead = false;
+        }
+
+        function setupLevel(isNewGame) {
+            if (isNewGame) {
+                level = 1;
+                lives = MAX_LIVES;
+                lanesCount = 3;
+                score = 0;
+            }
+
+            resetFrogToTop();
+            lanes = [];
+            cars = [];
+
+            const totalRows = getTotalRows();
+            const rowH = canvasH / totalRows;
+            const vehicleH = Math.max(24, Math.min(48, rowH * 0.64));
+            const speedMultiplier = 1 + (level - 1) * 0.13;
+
+            for (let i = 0; i < lanesCount; i++) {
+                const rowIndex = i + 1;
+                const direction = i % 2 === 0 ? 1 : -1;
+                const baseSpeed = (115 + ((i * 29 + level * 13) % 75)) * speedMultiplier;
+                const style = VEHICLE_STYLES[(i + level - 1) % VEHICLE_STYLES.length];
+                const vehicleW = Math.max(58, vehicleH * style.widthFactor);
+
+                // Počet aut v pruhu a bezpečný rozestup, aby vždy šlo projít
+                const carsInLane = Math.min(4, 2 + Math.floor((level + i) / 3));
+                const minGap = Math.max(155, rowH * 2.3);
+                const spacing = Math.max(vehicleW + minGap, (canvasW + vehicleW + minGap) / carsInLane);
+                const loopWidth = spacing * carsInLane;
+                const phaseOffset = ((i * 197 + level * 83) % Math.floor(spacing));
+
+                lanes.push({
+                    rowIndex,
+                    direction,
+                    speed: baseSpeed * direction
+                });
+
+                for (let c = 0; c < carsInLane; c++) {
+                    const startX = -vehicleW + ((c * spacing + phaseOffset) % loopWidth);
+                    cars.push({
+                        rowIndex,
+                        x: startX,
+                        width: vehicleW,
+                        height: vehicleH,
+                        speed: baseSpeed * direction,
+                        style,
+                        loopWidth
+                    });
+                }
+            }
+
+            updateHUD();
+        }
+
+        function resizeCanvas() {
+            const rect = wrapper.getBoundingClientRect();
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const newW = Math.max(320, Math.floor(rect.width));
+            const newH = Math.max(300, Math.floor(rect.height));
+
+            const scaleX = newW / canvasW;
+            canvasW = newW;
+            canvasH = newH;
+
+            canvas.width = Math.floor(canvasW * dpr);
+            canvas.height = Math.floor(canvasH * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            // Přepočet pozic po změně velikosti okna
+            frog.x = canvasW * 0.5;
+            frog.y = getRowCenterY(frog.row);
+            frog.startY = frog.y;
+            frog.targetY = frog.y;
+
+            const totalRows = getTotalRows();
+            const rowH = canvasH / totalRows;
+            const vehicleH = Math.max(24, Math.min(48, rowH * 0.64));
+
+            cars.forEach((car) => {
+                car.x *= scaleX;
+                car.height = vehicleH;
+                car.width = Math.max(58, vehicleH * car.style.widthFactor);
+                car.loopWidth = canvasW + car.width + Math.max(155, rowH * 2.3);
+            });
+        }
+
+        function focusGameSurface() {
+            try {
+                window.focus();
+                if (canvas && document.activeElement !== canvas) {
+                    canvas.focus({ preventScroll: true });
+                }
+            } catch (e) {}
+        }
+
+        function renderLivesHUD() {
+            let heartsHtml = '';
+            for (let i = 0; i < MAX_LIVES; i++) {
+                const isAlive = i < lives;
+                const fill = isAlive ? '#ef4444' : '#4b5563';
+                const stroke = isAlive ? '#fca5a5' : '#6b7280';
+                heartsHtml += `
+                    <svg class="life-heart ${isAlive ? 'active' : 'lost'}" viewBox="0 0 24 24" aria-hidden="true">
+                        <path fill="${fill}" stroke="${stroke}" stroke-width="1.6" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+                    </svg>
+                `;
+            }
+            uiLives.innerHTML = heartsHtml;
+        }
+
+        function updateHUD() {
+            uiLevel.textContent = String(level);
+            renderLivesHUD();
+            uiLanes.textContent = String(lanesCount);
+            uiScore.textContent = String(score);
+            uiHighscore.textContent = String(highScore);
+
+            if (gameState === 'START') {
+                btnAction.textContent = 'MEZERNÍK — START HRY';
+            } else if (gameState === 'GAME_OVER') {
+                btnAction.textContent = 'MEZERNÍK — HRÁT ZNOVU';
+            } else if (gameState === 'HIT') {
+                btnAction.textContent = 'PŘIPRAV SE...';
+            } else {
+                btnAction.textContent = 'MEZERNÍK — SKOK DOLŮ';
+            }
+        }
+
+        // ==========================================
+        // 5. ČÁSTICOVÉ EFEKTY A HERNÍ LOGIKA
+        // ==========================================
+        function spawnParticles(x, y, color, count, speedScale = 1) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = (50 + Math.random() * 160) * speedScale;
+                particles.push({
+                    x,
+                    y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    size: 3 + Math.random() * 4.5,
+                    color,
+                    alpha: 1,
+                    life: 0.35 + Math.random() * 0.4
+                });
+            }
+        }
+
+        function startNewGame() {
+            sound.init();
+            setupLevel(true);
+            gameState = 'PLAYING';
+            updateHUD();
+            focusGameSurface();
+        }
+
+        function performHop() {
+            if (gameState !== 'PLAYING' || frog.dead) return;
+            if (frog.hopping && frog.hopProgress < 0.45) return;
+
+            const maxRow = getTotalRows() - 1;
+            if (frog.row < maxRow) {
+                frog.row += 1;
+                frog.startY = frog.y;
+                frog.targetY = getRowCenterY(frog.row);
+                frog.hopProgress = 0;
+                frog.hopping = true;
+                frog.squash = 1;
+                score += 10;
+
+                if (score > highScore) {
+                    highScore = score;
+                    try {
+                        localStorage.setItem('zabi_skok_highscore', String(highScore));
+                    } catch (e) {}
+                }
+
+                updateHUD();
+                sound.playJump();
+                spawnParticles(frog.x, frog.startY + 8, '#86efac', 6, 0.55);
+            }
+        }
+
+        function triggerLevelComplete() {
+            score += 100 * level;
+            if (score > highScore) {
+                highScore = score;
+                try {
+                    localStorage.setItem('zabi_skok_highscore', String(highScore));
+                } catch (e) {}
+            }
+            updateHUD();
+            sound.playLevelUp();
+            spawnParticles(frog.x, frog.y, '#facc15', 26, 1.3);
+            spawnParticles(frog.x, frog.y, '#4ade80', 18, 1.0);
+            gameState = 'LEVEL_UP';
+            levelUpTimer = 1.35;
+        }
+
+        function handleCarCollision() {
+            if (frog.dead || gameState !== 'PLAYING') return;
+
+            frog.dead = true;
+            frog.hopping = false;
+            lives = Math.max(0, lives - 1);
+            screenShake = 0.35;
+            spawnParticles(frog.x, frog.y, '#ef4444', 24, 1.25);
+            spawnParticles(frog.x, frog.y, '#fde047', 14, 0.9);
+
+            if (lives > 0) {
+                sound.playLoseLife();
+                gameState = 'HIT';
+                hitTimer = 0.95;
+            } else {
+                sound.playCrash();
+                gameState = 'GAME_OVER';
+                gameOverTimestamp = performance.now();
+            }
+
+            updateHUD();
+        }
+
+        function handlePrimaryAction() {
+            sound.init();
+            focusGameSurface();
+
+            if (gameState === 'START') {
+                startNewGame();
+            } else if (gameState === 'PLAYING') {
+                performHop();
+            } else if (gameState === 'GAME_OVER') {
+                if (performance.now() - gameOverTimestamp > 350) {
+                    startNewGame();
+                }
+            }
+        }
+
+        // ==========================================
+        // 6. HLAVNÍ HERNÍ SMYČKA (UPDATE)
+        // ==========================================
+        function update(dt) {
+            if (screenShake > 0) {
+                screenShake = Math.max(0, screenShake - dt);
+            }
+
+            // Aktualizace částic
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.vy += 180 * dt;
+                p.life -= dt;
+                p.alpha = Math.max(0, p.life * 2.2);
+                if (p.life <= 0) {
+                    particles.splice(i, 1);
+                }
+            }
+
+            // Pohyb vozidel probíhá na pozadí ve všech stavech (kromě zastavení při Game Over)
+            if (gameState !== 'GAME_OVER') {
+                cars.forEach((car) => {
+                    car.x += car.speed * dt;
+                    if (car.speed > 0 && car.x > canvasW + 20) {
+                        car.x -= car.loopWidth;
+                    } else if (car.speed < 0 && car.x + car.width < -20) {
+                        car.x += car.loopWidth;
+                    }
+                });
+            }
+
+            if (gameState === 'PLAYING') {
+                // Animace skoku žáby
+                if (frog.hopping) {
+                    frog.hopProgress += dt * 7.8;
+                    if (frog.hopProgress >= 1) {
+                        frog.hopProgress = 1;
+                        frog.hopping = false;
+                        frog.y = frog.targetY;
+                    } else {
+                        const t = frog.hopProgress;
+                        const ease = 1 - Math.pow(1 - t, 3);
+                        frog.y = frog.startY + (frog.targetY - frog.startY) * ease;
+                    }
+                }
+
+                if (frog.squash > 0) {
+                    frog.squash = Math.max(0, frog.squash - dt * 5);
+                }
+
+                // Kontrola kolize s auty v aktuálním řádku
+                const totalRows = getTotalRows();
+                const rowH = canvasH / totalRows;
+                const frogRadiusX = Math.min(18, rowH * 0.27);
+                const frogRadiusY = Math.min(16, rowH * 0.24);
+
+                for (let i = 0; i < cars.length; i++) {
+                    const car = cars[i];
+                    const carCenterY = getRowCenterY(car.rowIndex);
+                    const withinY = Math.abs(frog.y - carCenterY) < (car.height * 0.44 + frogRadiusY * 0.72);
+                    const withinX = (frog.x + frogRadiusX * 0.78 > car.x + 4) &&
+                                    (frog.x - frogRadiusX * 0.78 < car.x + car.width - 4);
+
+                    if (withinX && withinY) {
+                        handleCarCollision();
+                        return;
+                    }
+                }
+
+                // Kontrola dosažení spodního cílového břehu
+                if (!frog.hopping && frog.row === totalRows - 1) {
+                    triggerLevelComplete();
+                }
+            } else if (gameState === 'HIT') {
+                hitTimer -= dt;
+                if (hitTimer <= 0) {
+                    resetFrogToTop();
+                    gameState = 'PLAYING';
+                    updateHUD();
+                }
+            } else if (gameState === 'LEVEL_UP') {
+                levelUpTimer -= dt;
+                if (levelUpTimer <= 0) {
+                    level += 1;
+                    lanesCount += 1;
+                    // Pozn.: lives se zde záměrně neobnovují!
+                    setupLevel(false);
+                    gameState = 'PLAYING';
+                    updateHUD();
+                }
+            }
+        }
+
+        // ==========================================
+        // 7. VYKRESLOVÁNÍ (DETAILNÍ 2D GRAFIKA)
+        // ==========================================
+        function drawGrassBanks(rowH) {
+            const totalRows = getTotalRows();
+            const bottomY = rowH * (totalRows - 1);
+
+            // Horní startovní trávník
+            const topGrad = ctx.createLinearGradient(0, 0, 0, rowH);
+            topGrad.addColorStop(0, '#15803d');
+            topGrad.addColorStop(0.85, '#22c55e');
+            topGrad.addColorStop(1, '#166534');
+            ctx.fillStyle = topGrad;
+            ctx.fillRect(0, 0, canvasW, rowH);
+
+            // Obrubník nahoře
+            ctx.fillStyle = '#9ca3af';
+            ctx.fillRect(0, rowH - 5, canvasW, 5);
+            ctx.fillStyle = '#4b5563';
+            for (let x = 0; x < canvasW; x += 36) {
+                ctx.fillRect(x, rowH - 5, 18, 5);
+            }
+
+            // Spodní cílový trávník
+            const botGrad = ctx.createLinearGradient(0, bottomY, 0, canvasH);
+            botGrad.addColorStop(0, '#166534');
+            botGrad.addColorStop(0.18, '#22c55e');
+            botGrad.addColorStop(1, '#14532d');
+            ctx.fillStyle = botGrad;
+            ctx.fillRect(0, bottomY, canvasW, rowH);
+
+            // Obrubník dole
+            ctx.fillStyle = '#9ca3af';
+            ctx.fillRect(0, bottomY, canvasW, 5);
+            ctx.fillStyle = '#4b5563';
+            for (let x = 18; x < canvasW; x += 36) {
+                ctx.fillRect(x, bottomY, 18, 5);
+            }
+
+            // Dekorace (kytičky, kamínky, trsy trávy)
+            decorItems.forEach((item) => {
+                const baseY = item.bank === 'top' ? 0 : bottomY;
+                const x = item.rx * canvasW;
+                const y = baseY + item.ry * rowH;
+
+                if (item.kind === 'tuft') {
+                    ctx.strokeStyle = '#14532d';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(x - 4, y + 3);
+                    ctx.lineTo(x - 6, y - 4);
+                    ctx.moveTo(x, y + 3);
+                    ctx.lineTo(x, y - 6);
+                    ctx.moveTo(x + 4, y + 3);
+                    ctx.lineTo(x + 6, y - 4);
+                    ctx.stroke();
+                } else if (item.kind === 'stone') {
+                    ctx.fillStyle = '#6b7280';
+                    ctx.beginPath();
+                    ctx.ellipse(x, y, 5, 3, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    ctx.fillStyle = item.color;
+                    ctx.beginPath();
+                    ctx.arc(x, y, 3.2, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(x, y, 1.3, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            });
+
+            // Šipka cíle na spodním břehu
+            ctx.save();
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+            ctx.font = '700 12px "Press Start 2P", monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('▼ CÍLOVÁ ZÓNA ▼', canvasW * 0.5, bottomY + rowH * 0.52);
+            ctx.restore();
+        }
+
+        function drawRoad(rowH) {
+            const roadTop = rowH;
+            const roadHeight = rowH * lanesCount;
+
+            // Asfalt
+            const roadGrad = ctx.createLinearGradient(0, roadTop, 0, roadTop + roadHeight);
+            roadGrad.addColorStop(0, '#1f2937');
+            roadGrad.addColorStop(0.5, '#263040');
+            roadGrad.addColorStop(1, '#1f2937');
+            ctx.fillStyle = roadGrad;
+            ctx.fillRect(0, roadTop, canvasW, roadHeight);
+
+            // Žluté okrajové čáry
+            ctx.fillStyle = '#facc15';
+            ctx.fillRect(0, roadTop + 2, canvasW, 3);
+            ctx.fillRect(0, roadTop + roadHeight - 5, canvasW, 3);
+
+            // Přerušované bílé čáry mezi pruhy a směrové šipky na asfaltu
+            ctx.save();
+            ctx.strokeStyle = 'rgba(249, 250, 251, 0.5)';
+            ctx.lineWidth = 3;
+            ctx.setLineDash([24, 22]);
+
+            for (let i = 1; i < lanesCount; i++) {
+                const lineY = roadTop + i * rowH;
+                ctx.beginPath();
+                ctx.moveTo(0, lineY);
+                ctx.lineTo(canvasW, lineY);
+                ctx.stroke();
+            }
+            ctx.restore();
+
+            // Jemné směrové šipky v každém pruhu
+            ctx.save();
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+            lanes.forEach((lane) => {
+                const cy = getRowCenterY(lane.rowIndex);
+                const dir = lane.direction;
+                for (let x = 90; x < canvasW - 60; x += 240) {
+                    ctx.beginPath();
+                    ctx.moveTo(x + 14 * dir, cy);
+                    ctx.lineTo(x - 8 * dir, cy - 8);
+                    ctx.lineTo(x - 3 * dir, cy);
+                    ctx.lineTo(x - 8 * dir, cy + 8);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+            });
+            ctx.restore();
+        }
+
+        function drawRoundedRect(x, y, w, h, r) {
+            const radius = Math.min(r, w * 0.5, h * 0.5);
+            ctx.beginPath();
+            ctx.moveTo(x + radius, y);
+            ctx.lineTo(x + w - radius, y);
+            ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+            ctx.lineTo(x + w, y + h - radius);
+            ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+            ctx.lineTo(x + radius, y + h);
+            ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+            ctx.lineTo(x, y + radius);
+            ctx.quadraticCurveTo(x, y, x + radius, y);
+            ctx.closePath();
+        }
+
+        function drawVehicle(car) {
+            const cy = getRowCenterY(car.rowIndex);
+            const x = car.x;
+            const y = cy - car.height * 0.5;
+            const w = car.width;
+            const h = car.height;
+            const dir = car.speed >= 0 ? 1 : -1;
+
+            ctx.save();
+
+            // Světelné kužely reflektorů
+            const frontX = dir === 1 ? x + w : x;
+            const beamLen = Math.min(95, w * 0.9);
+            const beamGrad = ctx.createLinearGradient(frontX, cy, frontX + beamLen * dir, cy);
+            beamGrad.addColorStop(0, 'rgba(254, 240, 138, 0.32)');
+            beamGrad.addColorStop(1, 'rgba(254, 240, 138, 0)');
+            ctx.fillStyle = beamGrad;
+            ctx.beginPath();
+            ctx.moveTo(frontX, y + h * 0.22);
+            ctx.lineTo(frontX + beamLen * dir, y - h * 0.18);
+            ctx.lineTo(frontX + beamLen * dir, y + h * 1.18);
+            ctx.lineTo(frontX, y + h * 0.78);
+            ctx.closePath();
+            ctx.fill();
+
+            // Stín pod autem
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+            drawRoundedRect(x + 3, y + 5, w, h, 9);
+            ctx.fill();
+
+            // Kola
+            ctx.fillStyle = '#090d16';
+            const wheelW = Math.max(10, w * 0.16);
+            const wheelH = 4;
+            const frontWheelX = dir === 1 ? x + w * 0.72 : x + w * 0.12;
+            const rearWheelX = dir === 1 ? x + w * 0.14 : x + w * 0.70;
+            ctx.fillRect(frontWheelX, y - 2, wheelW, wheelH);
+            ctx.fillRect(frontWheelX, y + h - 2, wheelW, wheelH);
+            ctx.fillRect(rearWheelX, y - 2, wheelW, wheelH);
+            ctx.fillRect(rearWheelX, y + h - 2, wheelW, wheelH);
+
+            // Hlavní karoserie
+            ctx.fillStyle = car.style.body;
+            drawRoundedRect(x, y, w, h, car.style.type === 'truck' ? 6 : 10);
+            ctx.fill();
+
+            // Stínování spodní hrany karoserie
+            ctx.strokeStyle = car.style.dark;
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Specifické detaily podle typu vozu
+            if (car.style.type === 'truck') {
+                const cabW = w * 0.28;
+                const cabX = dir === 1 ? x + w - cabW - 3 : x + 3;
+                const cargoW = w - cabW - 10;
+                const cargoX = dir === 1 ? x + 4 : x + cabW + 6;
+
+                // Nákladový prostor
+                ctx.fillStyle = car.style.stripe;
+                drawRoundedRect(cargoX, y + 4, cargoW, h - 8, 4);
+                ctx.fill();
+
+                // Žebrování korby
+                ctx.strokeStyle = 'rgba(0,0,0,0.14)';
+                ctx.lineWidth = 1.5;
+                for (let gx = cargoX + 12; gx < cargoX + cargoW - 8; gx += 14) {
+                    ctx.beginPath();
+                    ctx.moveTo(gx, y + 6);
+                    ctx.lineTo(gx, y + h - 6);
+                    ctx.stroke();
+                }
+
+                // Kabina a čelní sklo
+                ctx.fillStyle = '#1e293b';
+                const windX = dir === 1 ? cabX + cabW * 0.45 : cabX + 3;
+                drawRoundedRect(windX, y + 4, cabW * 0.45, h - 8, 3);
+                ctx.fill();
+            } else {
+                // Kabina a okna pro osobní vozy / dodávky
+                const cabinW = car.style.type === 'van' ? w * 0.62 : w * 0.48;
+                const cabinX = dir === 1 ? x + w * 0.22 : x + w * 0.30;
+
+                ctx.fillStyle = '#0f172a';
+                drawRoundedRect(cabinX, y + 4, cabinW, h - 8, 6);
+                ctx.fill();
+
+                // Střecha vozu
+                const roofW = cabinW * 0.56;
+                const roofX = dir === 1 ? cabinX + cabinW * 0.14 : cabinX + cabinW * 0.30;
+                ctx.fillStyle = car.style.body;
+                drawRoundedRect(roofX, y + 6, roofW, h - 12, 4);
+                ctx.fill();
+
+                // Závodní pruh u sporťáku
+                if (car.style.type === 'sports') {
+                    ctx.fillStyle = car.style.stripe;
+                    ctx.fillRect(x + 8, cy - 2, w - 16, 4);
+                }
+            }
+
+            // Přední světlomety
+            ctx.fillStyle = '#fef08a';
+            const headX = dir === 1 ? x + w - 4 : x + 1;
+            ctx.fillRect(headX, y + 4, 3, 5);
+            ctx.fillRect(headX, y + h - 9, 3, 5);
+
+            // Zadní brzdová světla
+            ctx.fillStyle = '#dc2626';
+            const tailX = dir === 1 ? x + 1 : x + w - 4;
+            ctx.fillRect(tailX, y + 4, 3, 5);
+            ctx.fillRect(tailX, y + h - 9, 3, 5);
+
+            ctx.restore();
+        }
+
+        function drawFrog(rowH) {
+            const baseR = Math.max(13, Math.min(22, rowH * 0.33));
+            const jumpArc = frog.hopping ? Math.sin(frog.hopProgress * Math.PI) : 0;
+            const scaleX = 1 + jumpArc * 0.18 - frog.squash * 0.08;
+            const scaleY = 1 + jumpArc * 0.24 + frog.squash * 0.08;
+
+            ctx.save();
+            ctx.translate(frog.x, frog.y);
+
+            // Stín pod žábou
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+            ctx.beginPath();
+            ctx.ellipse(0, baseR * 0.55 + jumpArc * 6, baseR * (1 - jumpArc * 0.25), baseR * 0.55, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.scale(scaleX, scaleY);
+
+            if (frog.dead) {
+                // Přejetá / omráčená žába po srážce
+                ctx.fillStyle = '#65a30d';
+                ctx.beginPath();
+                ctx.ellipse(0, 0, baseR * 1.35, baseR * 0.85, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = '#fef2f2';
+                ctx.lineWidth = 2.5;
+                [-6, 6].forEach((ex) => {
+                    ctx.beginPath();
+                    ctx.moveTo(ex - 3, 3);
+                    ctx.lineTo(ex + 3, 9);
+                    ctx.moveTo(ex + 3, 3);
+                    ctx.lineTo(ex - 3, 9);
+                    ctx.stroke();
+                });
+                ctx.restore();
+                return;
+            }
+
+            const legExtend = jumpArc * 11;
+
+            // Zadní nohy (nahoře, protože žába kouká dolů)
+            ctx.strokeStyle = '#15803d';
+            ctx.lineWidth = Math.max(4, baseR * 0.28);
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            // Levá zadní noha
+            ctx.beginPath();
+            ctx.moveTo(-baseR * 0.55, -baseR * 0.3);
+            ctx.lineTo(-baseR * 1.15, -baseR * 0.75 - legExtend * 0.5);
+            ctx.lineTo(-baseR * 0.85, -baseR * 1.2 - legExtend);
+            ctx.stroke();
+
+            // Pravá zadní noha
+            ctx.beginPath();
+            ctx.moveTo(baseR * 0.55, -baseR * 0.3);
+            ctx.lineTo(baseR * 1.15, -baseR * 0.75 - legExtend * 0.5);
+            ctx.lineTo(baseR * 0.85, -baseR * 1.2 - legExtend);
+            ctx.stroke();
+
+            // Přední packy (dole)
+            ctx.lineWidth = Math.max(3.5, baseR * 0.23);
+            ctx.beginPath();
+            ctx.moveTo(-baseR * 0.65, baseR * 0.35);
+            ctx.lineTo(-baseR * 1.1, baseR * 0.8 + legExtend * 0.3);
+            ctx.moveTo(baseR * 0.65, baseR * 0.35);
+            ctx.lineTo(baseR * 1.1, baseR * 0.8 + legExtend * 0.3);
+            ctx.stroke();
+
+            // Tělo žáby
+            const bodyGrad = ctx.createRadialGradient(0, -baseR * 0.2, 2, 0, 0, baseR * 1.1);
+            bodyGrad.addColorStop(0, '#86efac');
+            bodyGrad.addColorStop(0.55, '#22c55e');
+            bodyGrad.addColorStop(1, '#15803d');
+
+            ctx.fillStyle = bodyGrad;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, baseR * 0.88, baseR * 1.02, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = '#14532d';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Skvrny na zádech
+            ctx.fillStyle = 'rgba(20, 83, 45, 0.38)';
+            ctx.beginPath();
+            ctx.arc(-baseR * 0.32, -baseR * 0.22, baseR * 0.16, 0, Math.PI * 2);
+            ctx.arc(baseR * 0.34, -baseR * 0.15, baseR * 0.14, 0, Math.PI * 2);
+            ctx.arc(0, -baseR * 0.5, baseR * 0.15, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Oči směřující dolů (ve směru skoku)
+            const eyeY = baseR * 0.62;
+            const eyeOffsetX = baseR * 0.44;
+            const eyeR = baseR * 0.3;
+
+            [-eyeOffsetX, eyeOffsetX].forEach((ex) => {
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(ex, eyeY, eyeR, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#14532d';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+
+                ctx.fillStyle = '#090d16';
+                ctx.beginPath();
+                ctx.arc(ex, eyeY + eyeR * 0.28, eyeR * 0.48, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            ctx.restore();
+        }
+
+        function drawParticles() {
+            particles.forEach((p) => {
+                ctx.save();
+                ctx.globalAlpha = p.alpha;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+        }
+
+        function drawOverlay() {
+            if (gameState === 'PLAYING') return;
+
+            ctx.save();
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+            ctx.fillRect(0, 0, canvasW, canvasH);
+
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            const cx = canvasW * 0.5;
+            const cy = canvasH * 0.5;
+
+            if (gameState === 'START') {
+                ctx.fillStyle = '#4ade80';
+                ctx.font = '800 28px "Press Start 2P", monospace';
+                ctx.fillText('ŽABÍ SKOK', cx, cy - 58);
+
+                ctx.fillStyle = '#f9fafb';
+                ctx.font = '600 17px "Rubik", sans-serif';
+                ctx.fillText('Přejdi vozovku z horního břehu až dolů!', cx, cy - 8);
+                ctx.fillText('Máš 3 životy (neobnovují se mezi levely).', cx, cy + 22);
+
+                ctx.fillStyle = '#facc15';
+                ctx.font = '700 14px "Press Start 2P", monospace';
+                ctx.fillText('STISKNI MEZERNÍK', cx, cy + 68);
+            } else if (gameState === 'HIT') {
+                ctx.fillStyle = '#f87171';
+                ctx.font = '800 24px "Press Start 2P", monospace';
+                ctx.fillText('AU! ZÁSAH!', cx, cy - 22);
+
+                ctx.fillStyle = '#f9fafb';
+                ctx.font = '700 18px "Rubik", sans-serif';
+                const lifeLabel = lives === 1 ? 'Zbývá poslední 1 život!' : `Zbývají ${lives} životy!`;
+                ctx.fillText(lifeLabel, cx, cy + 22);
+            } else if (gameState === 'LEVEL_UP') {
+                ctx.fillStyle = '#facc15';
+                ctx.font = '800 24px "Press Start 2P", monospace';
+                ctx.fillText(`LEVEL ${level} SPLNĚN!`, cx, cy - 24);
+
+                ctx.fillStyle = '#86efac';
+                ctx.font = '700 17px "Rubik", sans-serif';
+                ctx.fillText(`Další kolo: ${lanesCount + 1} pruhů a rychlejší provoz!`, cx, cy + 22);
+            } else if (gameState === 'GAME_OVER') {
+                ctx.fillStyle = '#ef4444';
+                ctx.font = '800 26px "Press Start 2P", monospace';
+                ctx.fillText('KONEC HRY', cx, cy - 56);
+
+                ctx.fillStyle = '#f9fafb';
+                ctx.font = '700 18px "Rubik", sans-serif';
+                ctx.fillText(`Dosažený level: ${level}   |   Skóre: ${score}`, cx, cy - 10);
+
+                ctx.fillStyle = '#facc15';
+                ctx.font = '700 13px "Press Start 2P", monospace';
+                ctx.fillText('MEZERNÍK = HRÁT ZNOVU', cx, cy + 44);
+            }
+
+            ctx.restore();
+        }
+
+        function drawFocusBanner() {
+            if (document.hasFocus()) return;
+
+            ctx.save();
+            ctx.fillStyle = 'rgba(250, 204, 21, 0.94)';
+            ctx.fillRect(0, 0, canvasW, 30);
+            ctx.fillStyle = '#111827';
+            ctx.font = '700 13px "Rubik", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('Klikni do herní plochy pro aktivaci ovládání klávesnicí', canvasW * 0.5, 15);
+            ctx.restore();
+        }
+
+        function render() {
+            ctx.save();
+
+            if (screenShake > 0) {
+                const mag = screenShake * 18;
+                ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+            }
+
+            const totalRows = getTotalRows();
+            const rowH = canvasH / totalRows;
+
+            drawGrassBanks(rowH);
+            drawRoad(rowH);
+            cars.forEach(drawVehicle);
+            drawFrog(rowH);
+            drawParticles();
+            drawOverlay();
+            drawFocusBanner();
+
+            ctx.restore();
+        }
+
+        function gameLoop(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+            lastTime = timestamp;
+
+            update(dt);
+            render();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // ==========================================
+        // 8. OVLÁDÁNÍ KLÁVESNICÍ, MYŠÍ A DOTYKEM
+        // ==========================================
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' || e.key === ' ') {
+                e.preventDefault();
+                if (e.repeat || spaceLocked) return;
+                spaceLocked = true;
+                handlePrimaryAction();
+            }
+        }, { capture: true });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'Space' || e.key === ' ') {
+                e.preventDefault();
+                spaceLocked = false;
+            }
+        }, { capture: true });
+
+        canvas.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            handlePrimaryAction();
+        });
+
+        btnAction.addEventListener('click', (e) => {
+            e.preventDefault();
+            btnAction.blur();
+            handlePrimaryAction();
+        });
+
+        btnMute.addEventListener('click', (e) => {
+            e.preventDefault();
+            btnMute.blur();
+            sound.init();
+            const isMuted = sound.toggleMute();
+            muteIcon.textContent = isMuted ? '🔇' : '🔊';
+            muteText.textContent = isMuted ? 'Ztlumeno' : 'Zvuk';
+            focusGameSurface();
+        });
+
+        window.addEventListener('resize', resizeCanvas);
+        window.addEventListener('focus', focusGameSurface);
+
+        window.addEventListener('load', () => {
+            generateDecor();
+            setupLevel(true);
+            resizeCanvas();
+            focusGameSurface();
+            requestAnimationFrame(gameLoop);
+        });
+    </script>
+</body>
+</html>
